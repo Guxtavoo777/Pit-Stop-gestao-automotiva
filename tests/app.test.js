@@ -14,6 +14,7 @@ function limparUsuarioTeste() {
   const veiculos = db.prepare('SELECT id FROM veiculos WHERE usuario = ?').all(TEST_USER);
   for (const v of veiculos) {
     db.prepare('DELETE FROM manutencoes WHERE veiculo_id = ?').run(v.id);
+    db.prepare('DELETE FROM revisoes WHERE veiculo_id = ?').run(v.id);
   }
   db.prepare('DELETE FROM veiculos WHERE usuario = ?').run(TEST_USER);
   db.prepare('DELETE FROM usuarios WHERE usuario = ?').run(TEST_USER);
@@ -356,10 +357,10 @@ describe('Helper gastos()', () => {
 describe('Helper situacao()', () => {
   let veiculoId;
 
-  function addManut(proxima_data) {
+  function addManut(proxima_data, data = '2024-01-01') {
     stmts.insertManutencao.run({
       veiculo_id: veiculoId, tipo: 'Revisão', descricao: '', oficina: '',
-      km_na_revisao: '', custo: 0, data: '2024-01-01',
+      km_na_revisao: '', custo: 0, data,
       proxima_km: null, proxima_data,
     });
   }
@@ -414,12 +415,27 @@ describe('Helper situacao()', () => {
     expect(s.tipo).toBe('ok');
   });
 
-  it('"critico" tem prioridade sobre "aviso"', () => {
-    addManut('2020-01-01'); // atrasada
+  // Regra corrigida (IT-37): vale o prazo do serviço mais recente, manutenção ou revisão.
+  // Antes, um prazo vencido deixava o carro atrasado para sempre.
+  it('serviço mais recente com prazo próximo tira o carro do atraso', () => {
+    addManut('2020-01-01', '2019-07-01'); // antigo e vencido
     const em10dias = new Date();
     em10dias.setDate(em10dias.getDate() + 10);
-    addManut(em10dias.toISOString().split('T')[0]); // aviso
-    const s = situacao(veiculoId);
-    expect(s.tipo).toBe('critico');
+    addManut(em10dias.toISOString().split('T')[0], '2024-06-01'); // mais recente
+    expect(situacao(veiculoId).tipo).toBe('aviso');
+  });
+
+  it('só o serviço antigo vencido deixa o carro atrasado', () => {
+    addManut('2020-01-01', '2019-07-01');
+    expect(situacao(veiculoId).tipo).toBe('critico');
+  });
+
+  it('uma revisão recente também conta para a situação', () => {
+    addManut('2020-01-01', '2019-07-01');
+    const em90dias = new Date();
+    em90dias.setDate(em90dias.getDate() + 90);
+    db.prepare("INSERT INTO revisoes (veiculo_id, usuario, numero_doc, tipo, data, proxima_data) VALUES (?, ?, 'REV-T', 'Revisão Completa', ?, ?)")
+      .run(veiculoId, TEST_USER, new Date().toISOString().slice(0, 10), em90dias.toISOString().slice(0, 10));
+    expect(situacao(veiculoId).tipo).toBe('ok');
   });
 });

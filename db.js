@@ -1,6 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const regras = require('./regras');
 
 const DB_PATH = path.join(__dirname, 'pitstop.db');
 const db = new Database(DB_PATH);
@@ -218,6 +219,7 @@ const stmts = {
 
   // Revisões
   getRevCustosVeiculo: db.prepare('SELECT data, custo FROM revisoes WHERE veiculo_id = ?'),
+  getRevPrazosVeiculo: db.prepare('SELECT data, proxima_data FROM revisoes WHERE veiculo_id = ?'),
   getRevisoes:    db.prepare(`
     SELECT r.* FROM revisoes r JOIN veiculos v ON v.id = r.veiculo_id
     WHERE v.usuario = ? ORDER BY r.data DESC
@@ -240,32 +242,15 @@ function gastos(vid) {
   return servicos.reduce((s, m) => s + (m.custo || 0), 0);
 }
 
-function situacao(vid) {
-  const ms = stmts.getManutencoes.all(vid);
-  if (!ms.length) return { tipo: 'ok', texto: 'Em dia' };
-  const hoje = new Date();
-  const lim30 = new Date(); lim30.setDate(hoje.getDate() + 30);
-  let cr = 0, av = 0;
-  for (const m of ms) {
-    if (m.proxima_data) {
-      const d = new Date(m.proxima_data);
-      if (d < hoje) cr++;
-      else if (d <= lim30) av++;
-    }
-  }
-  if (cr > 0) return { tipo: 'critico', texto: 'Revisão atrasada' };
-  if (av > 0) return { tipo: 'aviso', texto: 'Revisão próxima' };
-  return { tipo: 'ok', texto: 'Em dia' };
+// A situação vem do serviço mais recente, somando manutenções e revisões (regra em regras.js).
+// Um serviço novo com prazo futuro tira o carro do atraso.
+function situacao(vid, hoje = new Date()) {
+  const servicos = [...stmts.getManutencoes.all(vid), ...stmts.getRevPrazosVeiculo.all(vid)];
+  return regras.situacaoDoVeiculo(servicos, hoje);
 }
 
-function situacaoRev(rv) {
-  if (!rv.proxima_data) return { tipo: 'ok', texto: 'Em dia' };
-  const hoje = new Date();
-  const lim30 = new Date(); lim30.setDate(hoje.getDate() + 30);
-  const d = new Date(rv.proxima_data);
-  if (d < hoje) return { tipo: 'critico', texto: 'Revisão atrasada' };
-  if (d <= lim30) return { tipo: 'aviso', texto: 'Revisão próxima' };
-  return { tipo: 'ok', texto: 'Em dia' };
+function situacaoRev(rv, hoje = new Date()) {
+  return regras.classificarPrazo(rv.proxima_data, hoje);
 }
 
 module.exports = { db, stmts, gastos, situacao, situacaoRev };
