@@ -169,15 +169,9 @@ router.get('/revisoes', (req, res) => {
   vs.forEach(v => { vsMap[v.id] = v; });
   const revs = stmts.getRevisoes.all(req.session.user)
     .map(rv => ({ ...rv, itens_revisados: JSON.parse(rv.itens_revisados || '{}') }));
-  const totCusto = revs.reduce((s, rv) => s + (rv.custo || 0), 0);
-  const hoje = new Date();
-  const atrasadas = revs.filter(rv => rv.proxima_data && new Date(rv.proxima_data) < hoje).length;
-  const proximas = revs.filter(rv => {
-    if (!rv.proxima_data) return false;
-    const d = new Date(rv.proxima_data);
-    const lim = new Date(); lim.setDate(hoje.getDate() + 30);
-    return d >= hoje && d <= lim;
-  }).length;
+  const manuts = stmts.getManutUser.all(req.session.user).filter(m => vsMap[m.veiculo_id]);
+  // O custo de manutenções e revisões é um só: quanto o carro custou
+  const totCusto = [...revs, ...manuts].reduce((s, x) => s + (x.custo || 0), 0);
 
   // Próximos prazos das manutenções: quem registra uma troca de óleo com a próxima
   // revisão marcada espera ver esse prazo aqui. Por carro e tipo de serviço, vale o
@@ -193,9 +187,21 @@ router.get('/revisoes', (req, res) => {
     .map(m => ({ ...m, v: vsMap[m.veiculo_id], sit: classificarPrazo(m.proxima_data) }))
     .sort((a, b) => String(a.proxima_data).localeCompare(String(b.proxima_data)));
 
+  // Situação dos cards: cada laudo e cada prazo vigente de manutenção conta uma vez
+  const situacoes = [...revs.map(rv => classificarPrazo(rv.proxima_data)), ...prazos.map(p => p.sit)];
+  const atrasadas = situacoes.filter(s => s.tipo === 'critico').length;
+  const proximas = situacoes.filter(s => s.tipo === 'aviso').length;
+  const emDia = situacoes.length - atrasadas - proximas;
+
+  // Histórico de serviços: revisões e manutenções juntas, da mais recente para a mais antiga
+  const historico = [
+    ...revs.map(rv => ({ ...rv, tipoServico: 'revisao' })),
+    ...manuts.map(m => ({ ...m, tipoServico: 'manutencao' })),
+  ].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
+
   res.render('revisoes', {
     title: 'Revisões', user: req.session.user, activePath: '/revisoes',
-    vs, vsMap, revs, totCusto, atrasadas, proximas, prazos,
+    vs, vsMap, revs, manuts, historico, totCusto, atrasadas, proximas, emDia, prazos,
   });
 });
 

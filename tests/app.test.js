@@ -468,6 +468,18 @@ describe('Aba Revisões — próximos prazos das manutenções', () => {
     expect(html).not.toContain('próxima em 10/07/2025');
   });
 
+  it('manutenção aparece no histórico e o custo entra no total da aba', async () => {
+    const a = request.agent(app);
+    await a.post('/api/login').send({ usuario: U, senha: 'senha123' });
+    const vid = (await a.post('/api/veiculos').send({ marca: 'Hyundai', modelo: 'HB20', ano: '2023', km: '20000' })).body.id;
+    await a.post(`/api/manut/${vid}`).send({ tipo: 'Revisão Geral', data: '2026-11-25', custo: '450', proxima_data: '2027-01-27' });
+    const html = (await a.get('/revisoes')).text;
+    expect(html).toContain('Histórico de serviços');
+    expect(html).toContain('MANUTENÇÃO');
+    expect(html).toMatch(/R\$ 450,00/);
+    expect(html).toMatch(/\d+ revisões · \d+ manutenções/);
+  });
+
   it('sem prazo cadastrado, explica como fazer o prazo aparecer', async () => {
     const a = request.agent(app);
     await a.post('/api/login').send({ usuario: U, senha: 'senha123' });

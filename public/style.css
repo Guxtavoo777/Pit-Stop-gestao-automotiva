@@ -2627,3 +2627,6 @@ td, .stat-value, .spec-row-value, .rev-mini-val { font-variant-numeric: tabular-
 .prazo-data { margin-left: auto; color: var(--gray-700); font-variant-numeric: tabular-nums; }
 @media (hover: hover) { .prazo-item:hover { border-color: var(--gray-600); } }
 .prazos-vazio { color: var(--gray-700); margin-bottom: 36px; max-width: 48em; }
+
+/* Manutenção no histórico da aba Revisões: ponto neutro (a situação fica nos prazos) */
+.manut-dot { background: var(--marrom); box-shadow: 0 0 0 2px rgba(92, 58, 30, .2); }
