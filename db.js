@@ -217,6 +217,7 @@ const stmts = {
   deleteManutVeiculo: db.prepare('DELETE FROM manutencoes WHERE veiculo_id = ?'),
 
   // Revisões
+  getRevCustosVeiculo: db.prepare('SELECT data, custo FROM revisoes WHERE veiculo_id = ?'),
   getRevisoes:    db.prepare(`
     SELECT r.* FROM revisoes r JOIN veiculos v ON v.id = r.veiculo_id
     WHERE v.usuario = ? ORDER BY r.data DESC
@@ -233,8 +234,10 @@ const stmts = {
 };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
+// Gasto do veículo = manutenções + revisões (a revisão também tem custo)
 function gastos(vid) {
-  return stmts.getManutencoes.all(vid).reduce((s, m) => s + (m.custo || 0), 0);
+  const servicos = [...stmts.getManutencoes.all(vid), ...stmts.getRevCustosVeiculo.all(vid)];
+  return servicos.reduce((s, m) => s + (m.custo || 0), 0);
 }
 
 function situacao(vid) {

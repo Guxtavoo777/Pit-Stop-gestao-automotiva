@@ -71,10 +71,13 @@ router.get('/', (req, res) => {
 router.get('/dashboard', (req, res) => {
   const vs = stmts.getVeiculos.all(req.session.user);
   const ms = stmts.getManutUser.all(req.session.user);
-  const totalGasto = ms.reduce((s, m) => s + (m.custo || 0), 0);
+  const revs = stmts.getRevisoes.all(req.session.user);
+  // total e gráfico somam manutenções E revisões: as duas têm custo
+  const servicos = [...ms, ...revs];
+  const totalGasto = servicos.reduce((s, m) => s + (m.custo || 0), 0);
   const alertas = vs.filter(v => v.ativo !== 0 && situacao(v.id).tipo !== 'ok');
   const mmap = {};
-  ms.forEach(m => {
+  servicos.forEach(m => {
     if (m.data) { const mes = m.data.slice(0, 7); mmap[mes] = (mmap[mes] || 0) + (m.custo || 0); }
   });
   const meses = Object.keys(mmap).sort().slice(-6);
@@ -82,7 +85,7 @@ router.get('/dashboard', (req, res) => {
   const destaque = vs.find(v => v.ativo !== 0) || vs[0];
   res.render('dashboard', {
     title: 'Dashboard', user: req.session.user, activePath: '/dashboard',
-    vs, ms, alertas, totalGasto, meses, mmap,
+    vs, ms, revs, alertas, totalGasto, meses, mmap,
     heroImg: destaque?.foto || destaque?.img || CARROS[0].img,
     heroModel: destaque?.modelo || 'Sua Garagem',
     heroBrand: destaque?.marca || 'Pit Stop',
@@ -109,7 +112,7 @@ router.get('/veiculo/:id', (req, res) => {
   const sit = situacao(v.id);
   const sitCls = sit.tipo === 'ok' ? 's-ok' : sit.tipo === 'critico' ? 's-cr' : 's-av';
   const mmap = {};
-  ms.forEach(m => { if (m.data) { const mes = m.data.slice(0, 7); mmap[mes] = (mmap[mes] || 0) + (m.custo || 0); } });
+  [...ms, ...stmts.getRevCustosVeiculo.all(v.id)].forEach(m => { if (m.data) { const mes = m.data.slice(0, 7); mmap[mes] = (mmap[mes] || 0) + (m.custo || 0); } });
   const meses = Object.keys(mmap).sort();
   const specs = [
     ['Motor', v.motor], ['Potência', v.potencia], ['Torque', v.torque],
