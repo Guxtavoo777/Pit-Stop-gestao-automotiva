@@ -18,6 +18,22 @@
     <div class="stat-card"><div class="stat-icon"><svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="1.5"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6v2m0 8v2M9.5 9a2.5 2.5 0 015 0c0 1.5-1 2.5-2.5 3v1m0 2h.01"/></svg></div><div class="stat-label">Total investido</div><div class="stat-value orange">R$ <%= brl(totCusto) %></div><div class="stat-detail">em revisões</div></div>
   </div>
 
+  <div class="section-label an an-d3">Próximos prazos das manutenções</div>
+  <% if (prazos.length) { %>
+  <div class="prazos-lista an an-d3">
+    <% prazos.forEach(function(p) { var c = p.sit.tipo === 'ok' ? 's-ok' : p.sit.tipo === 'critico' ? 's-cr' : 's-av'; %>
+    <a class="prazo-item" href="/veiculo/<%= p.veiculo_id %>">
+      <span class="tag-status <%= c %>" style="position:static"><%= p.sit.texto %></span>
+      <span class="prazo-tipo"><%= p.tipo || 'Manutenção' %></span>
+      <span class="prazo-carro"><%= p.v.modelo %><%= p.v.placa ? ' · ' + p.v.placa : '' %></span>
+      <span class="prazo-data">próxima em <%= dataBR(p.proxima_data) %></span>
+    </a>
+    <% }) %>
+  </div>
+  <% } else { %>
+  <p class="prazos-vazio an an-d3">Nenhuma manutenção com data da próxima revisão. Ao registrar uma manutenção, preencha “Data da próxima revisão” para o prazo aparecer aqui.</p>
+  <% } %>
+
   <div class="section-label an an-d3">Histórico de revisões</div>
   <div class="rev-timeline an an-d4">
     <% if (revs.length) { %>

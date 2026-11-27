@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const { stmts, gastos, situacao, situacaoRev } = require('../db');
+const { classificarPrazo } = require('../regras');
 const CARROS = require('../carros');
 
 const router = express.Router();
@@ -178,9 +179,23 @@ router.get('/revisoes', (req, res) => {
     return d >= hoje && d <= lim;
   }).length;
 
+  // Próximos prazos das manutenções: quem registra uma troca de óleo com a próxima
+  // revisão marcada espera ver esse prazo aqui. Por carro e tipo de serviço, vale o
+  // registro mais recente (uma troca de óleo nova substitui o prazo da anterior).
+  const ultimo = {};
+  stmts.getManutUser.all(req.session.user).forEach(m => {
+    const v = vsMap[m.veiculo_id];
+    if (!m.proxima_data || !v || v.ativo === 0) return;
+    const chave = m.veiculo_id + '|' + (m.tipo || '');
+    if (!ultimo[chave] || String(m.data || '') > String(ultimo[chave].data || '')) ultimo[chave] = m;
+  });
+  const prazos = Object.values(ultimo)
+    .map(m => ({ ...m, v: vsMap[m.veiculo_id], sit: classificarPrazo(m.proxima_data) }))
+    .sort((a, b) => String(a.proxima_data).localeCompare(String(b.proxima_data)));
+
   res.render('revisoes', {
     title: 'Revisões', user: req.session.user, activePath: '/revisoes',
-    vs, vsMap, revs, totCusto, atrasadas, proximas,
+    vs, vsMap, revs, totCusto, atrasadas, proximas, prazos,
   });
 });
 

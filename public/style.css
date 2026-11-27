@@ -2330,7 +2330,7 @@ body.is-leaving {
 /* Texto e links */
 body { font-size: 1rem; color: var(--black); }
 p, li, td { line-height: 1.6; }
-.main a:not(.btn):not(.car-card):not(.catalog-card) { color: var(--marrom); text-decoration: underline; text-underline-offset: 3px; }
+.main a:not(.btn):not(.car-card):not(.catalog-card):not(.prazo-item) { color: var(--marrom); text-decoration: underline; text-underline-offset: 3px; }
 h1, h2, h3, .page-title, .hero-title { color: var(--black); }
 
 /* Foco de teclado: anel preto com borda amarela, visível sobre qualquer fundo */
@@ -2618,3 +2618,12 @@ td, .stat-value, .spec-row-value, .rev-mini-val { font-variant-numeric: tabular-
 .nav-btn-menu { border-radius: 50%; }
 .mobile-menu { top: 84px; left: 12px; right: 12px; border-radius: 24px; border: 0; }
 @media (max-width: 860px) { .topnav { margin: 8px 8px 0; top: 8px; padding: 6px 10px 6px 20px; } .mobile-menu { top: 78px; left: 8px; right: 8px; } }
+
+/* Próximos prazos das manutenções (aba Revisões) */
+.prazos-lista { display: grid; gap: 10px; margin-bottom: 36px; }
+.prazo-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-height: 56px; padding: 14px 20px; background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; color: var(--black); text-decoration: none; transition: border-color .2s; }
+.prazo-tipo { font-weight: 700; }
+.prazo-carro { color: var(--gray-700); }
+.prazo-data { margin-left: auto; color: var(--gray-700); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .prazo-item:hover { border-color: var(--gray-600); } }
+.prazos-vazio { color: var(--gray-700); margin-bottom: 36px; max-width: 48em; }

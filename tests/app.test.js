@@ -439,3 +439,39 @@ describe('Helper situacao()', () => {
     expect(situacao(veiculoId).tipo).toBe('ok');
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Aba Revisões: próximos prazos das manutenções
+// ─────────────────────────────────────────────────────────────────────────────
+describe('Aba Revisões — próximos prazos das manutenções', () => {
+  const U = 'jest_prazos';
+  function limpar() {
+    for (const v of db.prepare('SELECT id FROM veiculos WHERE usuario = ?').all(U)) {
+      db.prepare('DELETE FROM manutencoes WHERE veiculo_id = ?').run(v.id);
+      db.prepare('DELETE FROM revisoes WHERE veiculo_id = ?').run(v.id);
+    }
+    db.prepare('DELETE FROM veiculos WHERE usuario = ?').run(U);
+    db.prepare('DELETE FROM usuarios WHERE usuario = ?').run(U);
+  }
+  beforeAll(limpar);
+  afterAll(limpar);
+
+  it('mostra o prazo da manutenção e só o da troca mais recente do mesmo tipo', async () => {
+    const a = request.agent(app);
+    await a.post('/api/cadastro').send({ usuario: U, senha: 'senha123', senha2: 'senha123' });
+    const vid = (await a.post('/api/veiculos').send({ marca: 'Volkswagen', modelo: 'Polo', ano: '2024', km: '1000' })).body.id;
+    await a.post(`/api/manut/${vid}`).send({ tipo: 'Troca de Óleo', data: '2025-01-10', proxima_data: '2025-07-10' });
+    await a.post(`/api/manut/${vid}`).send({ tipo: 'Troca de Óleo', data: '2026-11-20', proxima_data: '2027-05-20' });
+    const html = (await a.get('/revisoes')).text;
+    expect(html).toContain('Próximos prazos das manutenções');
+    expect(html).toContain('próxima em 20/05/2027');
+    expect(html).not.toContain('próxima em 10/07/2025');
+  });
+
+  it('sem prazo cadastrado, explica como fazer o prazo aparecer', async () => {
+    const a = request.agent(app);
+    await a.post('/api/login').send({ usuario: U, senha: 'senha123' });
+    db.prepare('DELETE FROM manutencoes WHERE veiculo_id IN (SELECT id FROM veiculos WHERE usuario = ?)').run(U);
+    expect((await a.get('/revisoes')).text).toContain('Nenhuma manutenção com data da próxima revisão');
+  });
+});
